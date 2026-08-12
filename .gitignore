@@ -1,0 +1,11 @@
+node_modules/
+frontend/dist/
+frontend/.angular/
+*.log
+.DS_Store
+
+backend/vendor/
+
+frontend/.angular/
+
+backend/data/*.db

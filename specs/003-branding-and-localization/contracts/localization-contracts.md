@@ -1,0 +1,119 @@
+# Contracts: Localization Glossary (es-CO) and Branding
+
+**Date**: 2026-08-11 | UI-layer contracts for branding + es-CO localization (Angular + PHP backend)
+
+This feature adds no HTTP endpoints and no data interchange formats. The
+contracts below are (1) the **authoritative glossary** every user-facing string
+must match, and (2) the **branding contract** for name, logo, and document
+language. Tests and `quickstart.md` validation scenarios verify against them.
+
+## Contract 1 — Branding
+
+| Item | Value (authoritative) |
+|------|----------------------|
+| Brand name (user-facing) | **Ampliando el circulo** (exact spelling, per owner) |
+| Logo (runtime source) | `https://latrillacultural.com/img/logo-circular.webp` — **always remote** (permanent URL, no local asset; no download) |
+| Document language | `<html lang="es-CO">` |
+| Page title | `Ampliando el circulo` |
+| Favicon | Remote webp logo (`<link rel="icon" type="image/webp" href="https://latrillacultural.com/img/logo-circular.webp">`) + existing `assets/favicon.ico` fallback |
+| Logo placement | Main page header (config form) + schedule view header + projection header; max-height ≈ 90px, never distorted (object-fit: contain); hidden gracefully (no broken layout) if the network is unavailable |
+
+## Contract 2 — Glossary (es-CO)
+
+Rules: neutral Colombian Spanish; "tú" forms; no "vosotros"; codes and numeric
+formats unchanged; placeholders (`{n}`, `{{ var }}`) keep their interpolation.
+
+### index.html / app shell
+
+| From | To |
+|------|-----|
+| `lang="en"` | `lang="es-CO"` |
+| `<title>Rotaciones - Fast Date Rotation Generator</title>` | `<title>Ampliando el circulo</title>` |
+| `title = 'Rotaciones'` (AppComponent) | `title = 'Ampliando el circulo'` |
+
+### Config form (`rotation-config-form`)
+
+| From | To |
+|------|-----|
+| Fast Date Rotations | Ampliando el circulo |
+| Configure your networking rotation event | Configura tu evento de rotaciones |
+| Event Setup | Configuración del evento |
+| Participants | Participantes |
+| Tables | Mesas |
+| Rounds | Rondas |
+| Seats per Table | Puestos por mesa |
+| Total participants | Total de participantes |
+| Number of tables | Número de mesas |
+| Seats at each table | Puestos en cada mesa |
+| Names (Optional) | Nombres (opcional) |
+| Participant Names (one per line) | Nombres de participantes (uno por línea) |
+| Leave empty to use generic labels | Déjalo vacío para usar etiquetas genéricas |
+| Next: Participants | Siguiente: Participantes |
+| Back | Atrás |
+| Calculated rounds: | Rondas calculadas: |
+| Generating schedule... | Generando programación... |
+| Try Again | Intentar de nuevo |
+
+### Schedule (`rotation-schedule`)
+
+| From | To |
+|------|-----|
+| Rotation Schedule | Programación de rotaciones |
+| `{X} of {Y} unique pairs achieved ({Z}%)` | `{X} de {Y} pares únicos logrados ({Z}%)` |
+| `Round {n} of {total}` | `Ronda {n} de {total}` |
+| `Table {n}` | `Mesa {n}` |
+| Project (button) | Proyectar |
+
+### Projection (`rotation-projection`)
+
+| From | To |
+|------|-----|
+| `Round {n} of {total}` | `Ronda {n} de {total}` |
+| Min | Min |
+| Sec | Seg |
+| Start | Iniciar |
+| TIME'S UP | ¡TIEMPO AGOTADO! |
+| Audio blocked — click to enable sound | Audio bloqueado — haz clic para habilitar el sonido |
+| Alert sound style | Estilo de sonido |
+| Chime | Campana |
+| Klaxon | Bocina |
+| Siren | Sirena |
+| Test sound | Probar sonido |
+| Mute / Unmute | Silenciar / Activar sonido |
+| Zoom in | Acercar |
+| Zoom out | Alejar |
+| Reset zoom | Restablecer zoom |
+| Previous round | Ronda anterior |
+| Pause / Resume | Pausar / Reanudar |
+| -1 min | -1 min |
+| +1 min | +1 min |
+| -10 sec | -10 seg |
+| +10 sec | +10 seg |
+| Extend | Extender |
+| Stop alarm | Detener alarma |
+| Stop the alarm, stay on this round | Detén la alarma, continúa en esta ronda |
+| Next round | Siguiente ronda |
+| Exit projection | Salir de proyección |
+| Extend time | Extender tiempo |
+| Please set a positive duration | Ingresa una duración mayor que cero |
+
+### API layer
+
+| From | To |
+|------|-----|
+| An unexpected error occurred | Ocurrió un error inesperado |
+
+### Backend (PHP user-facing messages)
+
+| From | To |
+|------|-----|
+| `Database connection failed: ` | `Error de conexión a la base de datos: ` |
+| `Method not allowed` | `Método no permitido` |
+| `Route not found` | `Ruta no encontrada` |
+
+### Explicitly NOT translated
+
+- Machine-facing codes: `VALIDATION_ERROR`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`.
+- Internal identifiers, logs, and test descriptions (except where a test
+  asserts on a user-facing string — those assertions are updated to the new
+  Spanish strings).

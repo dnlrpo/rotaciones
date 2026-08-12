@@ -1,0 +1,22 @@
+@use '@angular/material' as mat;
+
+$theme: mat.define-theme((
+  color: (
+    theme-type: light,
+    primary: mat.$red-palette,
+    tertiary: mat.$yellow-palette,
+  )
+));
+
+@include mat.core();
+
+html {
+  @include mat.all-component-themes($theme);
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: 'Montserrat', sans-serif;
+  background-color: #fff8f5;
+}
