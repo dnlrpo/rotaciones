@@ -53,6 +53,26 @@ class Validator
         return $this;
     }
 
+    public function oneOf(mixed $value, string $field, array $allowed): static
+    {
+        if (!in_array($value, $allowed, true)) {
+            $this->errors[] = "$field must be one of: " . implode(', ', $allowed);
+        }
+        return $this;
+    }
+
+    public function nonNegativeInt(mixed $value, string $field): static
+    {
+        if (!is_int($value) && !(is_string($value) && ctype_digit($value))) {
+            $this->errors[] = "$field must be a non-negative integer";
+            return $this;
+        }
+        if ((int)$value < 0) {
+            $this->errors[] = "$field must be a non-negative integer";
+        }
+        return $this;
+    }
+
     public function hasErrors(): bool
     {
         return !empty($this->errors);

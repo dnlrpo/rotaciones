@@ -6,6 +6,7 @@ use Rotaciones\Router;
 use Rotaciones\Models\EventConfiguration;
 use Rotaciones\Services\Validator;
 use Rotaciones\Services\Algorithm\RoundRobinAlgorithm;
+use Rotaciones\Services\Algorithm\GreedyAlgorithm;
 use Rotaciones\Services\Rotation\RotationCalculator;
 
 class GenerateRotationController
@@ -37,7 +38,12 @@ class GenerateRotationController
                 ->namesMatchCount(
                     $body['participant_names'] ?? null,
                     (int)($body['participants'] ?? 0)
-                );
+                )
+                ->oneOf($body['algorithm'] ?? 'round_robin', 'algorithm', ['round_robin', 'greedy']);
+
+            if (($body['seed'] ?? null) !== null) {
+                $validator->nonNegativeInt($body['seed'], 'seed');
+            }
 
             if ($validator->hasErrors()) {
                 $router->sendError(422, 'VALIDATION_ERROR', $validator->getFirstError());
@@ -45,8 +51,11 @@ class GenerateRotationController
             }
 
             $config = EventConfiguration::fromArray($body);
-            $algorithm = new RoundRobinAlgorithm();
-            $rounds = $algorithm->generate($config);
+            if ($config->algorithm === 'greedy') {
+                $rounds = (new GreedyAlgorithm())->generate($config, $config->seed);
+            } else {
+                $rounds = (new RoundRobinAlgorithm())->generate($config);
+            }
 
             $scheduleArray = array_map(fn($r) => $r->toArray(), $rounds);
 

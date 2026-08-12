@@ -8,6 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatCardModule } from '@angular/material/card';
+import { MatSelectModule } from '@angular/material/select';
 import { RotationService } from '../../services/rotation.service';
 import { RotationScheduleComponent } from '../rotation-schedule/rotation-schedule.component';
 
@@ -17,7 +18,7 @@ import { RotationScheduleComponent } from '../rotation-schedule/rotation-schedul
   imports: [
     CommonModule, FormsModule, MatStepperModule, MatFormFieldModule,
     MatInputModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule,
-    MatCardModule, RotationScheduleComponent,
+    MatCardModule, MatSelectModule, RotationScheduleComponent,
   ],
   template: `
     <div class="form-container">
@@ -57,6 +58,16 @@ import { RotationScheduleComponent } from '../rotation-schedule/rotation-schedul
             </mat-form-field>
 
             <div class="validation-error" *ngIf="capacityError()">{{ capacityError() }}</div>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Algoritmo de rotación</mat-label>
+              <mat-select [ngModel]="rotation.formState().algorithm"
+                          (ngModelChange)="onFieldChange('algorithm', $event)">
+                <mat-option value="round_robin">Round Robin (clásico)</mat-option>
+                <mat-option value="greedy">Greedy (avanzado)</mat-option>
+              </mat-select>
+              <mat-hint>Greedy: mesas balanceadas y repeticiones mínimas (ideal para networking)</mat-hint>
+            </mat-form-field>
 
             <button mat-stroked-button matStepperNext [disabled]="!canProceedToRounds()">
               Siguiente: Ajustar rondas
@@ -164,6 +175,10 @@ export class RotationConfigFormComponent {
   }
 
   onFieldChange(field: string, value: any): void {
+    if (field === 'algorithm') {
+      this.rotation.updateField('algorithm', value === 'greedy' ? 'greedy' : 'round_robin');
+      return;
+    }
     const numVal = value === '' || value === null ? null : Number(value);
     if (['tables', 'seatsPerTable', 'participants'].includes(field)) {
       this.rotation.updateField(field as any, numVal);

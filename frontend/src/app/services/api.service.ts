@@ -21,6 +21,8 @@ export interface GenerateRotationRequest {
   participants: number;
   rounds: number;
   participant_names?: string[];
+  algorithm?: 'round_robin' | 'greedy';
+  seed?: number;
 }
 
 export interface PairingsSummary {

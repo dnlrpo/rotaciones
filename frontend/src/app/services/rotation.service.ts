@@ -7,6 +7,7 @@ export interface FormState {
   participants: number | null;
   rounds: number | null;
   participantNames: string;
+  algorithm: 'round_robin' | 'greedy';
 }
 
 export type GenerationState = 'idle' | 'calculating' | 'complete' | 'error';
@@ -14,7 +15,8 @@ export type GenerationState = 'idle' | 'calculating' | 'complete' | 'error';
 @Injectable({ providedIn: 'root' })
 export class RotationService {
   formState = signal<FormState>({
-    tables: null, seatsPerTable: null, participants: null, rounds: null, participantNames: ''
+    tables: null, seatsPerTable: null, participants: null, rounds: null, participantNames: '',
+    algorithm: 'round_robin'
   });
   generationState = signal<GenerationState>('idle');
   scheduleData = signal<GenerateRotationResponse | null>(null);
@@ -71,6 +73,7 @@ export class RotationService {
       participants: state.participants,
       rounds: state.rounds,
       participant_names: names.length > 0 ? names : undefined,
+      algorithm: state.algorithm,
     };
 
     if (names.length > 0 && names.length !== state.participants) {
@@ -90,7 +93,7 @@ export class RotationService {
   }
 
   reset(): void {
-    this.formState.set({ tables: null, seatsPerTable: null, participants: null, rounds: null, participantNames: '' });
+    this.formState.set({ tables: null, seatsPerTable: null, participants: null, rounds: null, participantNames: '', algorithm: 'round_robin' });
     this.generationState.set('idle');
     this.scheduleData.set(null);
     this.errorMessage.set('');
