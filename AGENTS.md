@@ -1,4 +1,5 @@
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read specs/003-branding-and-localization/plan.md
+shell commands, and other important information, read the current plan
+at specs/004-edit-participant-names/plan.md
 <!-- SPECKIT END -->

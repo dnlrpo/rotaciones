@@ -63,6 +63,19 @@ formats unchanged; placeholders (`{n}`, `{{ var }}`) keep their interpolation.
 | `Round {n} of {total}` | `Ronda {n} de {total}` |
 | `Table {n}` | `Mesa {n}` |
 | Project (button) | Proyectar |
+| Edit names (button) | Editar nombres |
+
+### Edit Participant Names dialog (`participant-names-dialog`)
+
+| From | To |
+|------|-----|
+| Edit participant names (title) | Editar nombres de participantes |
+| Each participant stays at the same tables and rounds; only the displayed name changes | Cada participante permanece en las mismas mesas y rondas; solo cambia el nombre mostrado |
+| Cancel | Cancelar |
+| Save names | Guardar nombres |
+| The name cannot be empty | El nombre no puede estar vacío |
+| The name cannot exceed 60 characters | El nombre no puede exceder 60 caracteres |
+| The name "{x}" is duplicated | El nombre "{x}" está duplicado |
 
 ### Projection (`rotation-projection`)
 

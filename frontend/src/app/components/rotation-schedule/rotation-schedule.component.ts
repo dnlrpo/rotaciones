@@ -4,13 +4,15 @@ import { MatTableModule } from '@angular/material/table';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { RotationService } from '../../services/rotation.service';
 import { ProjectionService } from '../../services/projection.service';
+import { ParticipantNamesDialogComponent } from './participant-names-dialog.component';
 
 @Component({
   selector: 'app-rotation-schedule',
   standalone: true,
-  imports: [CommonModule, MatTableModule, MatCardModule, MatButtonModule, MatIconModule],
+  imports: [CommonModule, MatTableModule, MatCardModule, MatButtonModule, MatIconModule, MatDialogModule],
   template: `
     <div class="schedule-wrapper">
       <h2 class="schedule-title">Programación de rotaciones</h2>
@@ -44,6 +46,14 @@ import { ProjectionService } from '../../services/projection.service';
                 [disabled]="!projection.canLaunch() || projection.state().isActive">
           <mat-icon>slideshow</mat-icon> Proyectar
         </button>
+      </div>
+
+      <div class="edit-names-row">
+        <button mat-stroked-button color="secondary" (click)="openEditNames()"
+                [disabled]="rotation.participantList().length === 0">
+          <mat-icon>edit</mat-icon> Editar nombres
+        </button>
+        <p *ngIf="renameError()" class="rename-error">{{ renameError() }}</p>
       </div>
 
       <!-- Desktop: MatTable -->
@@ -83,6 +93,8 @@ import { ProjectionService } from '../../services/projection.service';
     .round-navigation { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1rem 0; }
     .round-label { font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 1.125rem; }
     .project-launch { display: flex; justify-content: center; margin-bottom: 1rem; }
+    .edit-names-row { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+    .rename-error { font-family: 'Montserrat', sans-serif; font-size: 0.875rem; color: #b00020; margin: 0; }
     .desktop-table { display: block; }
     .schedule-table { width: 100%; }
     .mobile-cards { display: none; }
@@ -98,8 +110,13 @@ import { ProjectionService } from '../../services/projection.service';
 export class RotationScheduleComponent {
   currentRoundIndex = signal(0);
   displayedColumns = ['table', 'participants'];
+  renameError = signal<string>('');
 
-  constructor(public rotation: RotationService, public projection: ProjectionService) {}
+  constructor(
+    public rotation: RotationService,
+    public projection: ProjectionService,
+    private dialog: MatDialog,
+  ) {}
 
   schedule = computed(() => this.rotation.scheduleData());
   totalRounds = computed(() => this.schedule()?.schedule?.length ?? 0);
@@ -127,5 +144,27 @@ export class RotationScheduleComponent {
   launchProjection(): void {
     if (!this.projection.canLaunch() || this.projection.state().isActive) return;
     void this.projection.launch(null, this.currentRoundIndex());
+  }
+
+  openEditNames(): void {
+    const current = this.rotation.participantList();
+    if (current.length === 0) return;
+
+    const dialogRef = this.dialog.open(ParticipantNamesDialogComponent, {
+      data: current,
+      width: '480px',
+      maxWidth: '95vw',
+      maxHeight: '80vh',
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (!result) return;
+      const errors = this.rotation.rename(result);
+      if (errors.length > 0) {
+        this.renameError.set(errors[0]);
+      } else {
+        this.renameError.set('');
+      }
+    });
   }
 }
