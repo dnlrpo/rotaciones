@@ -27,6 +27,14 @@ import { ParticipantNamesDialogComponent } from './participant-names-dialog.comp
               pares únicos logrados
               ({{ schedule()?.pairings_summary?.coverage_percent ?? 0 }}%)
             </p>
+            <p class="pairings-text cross-group-text"
+               *ngIf="rotation.isTwoGroupResult() && schedule()?.pairings_summary?.total_cross_group_pairs">
+              <strong>{{ schedule()?.pairings_summary?.achieved_cross_group_pairs ?? 0 }}</strong>
+              de
+              <strong>{{ schedule()?.pairings_summary?.total_cross_group_pairs ?? 0 }}</strong>
+              pares entre grupos logrados
+              ({{ schedule()?.pairings_summary?.cross_group_coverage_percent ?? 0 }}%)
+            </p>
           </mat-card-content>
         </mat-card>
       </div>
@@ -65,7 +73,16 @@ import { ParticipantNamesDialogComponent } from './participant-names-dialog.comp
           </ng-container>
           <ng-container matColumnDef="participants">
             <th mat-header-cell *matHeaderCellDef>Participantes</th>
-            <td mat-cell *matCellDef="let a">{{ a.participants.join(', ') }}</td>
+            <td mat-cell *matCellDef="let a">
+              <div class="participants-cell">
+                <span class="participant" *ngFor="let p of a.participants">
+                  <span class="group-badge"
+                        *ngIf="rotation.isTwoGroupResult()"
+                        [class.badge-g1]="rotation.groupOf(p) === 0"
+                        [class.badge-g2]="rotation.groupOf(p) === 1">{{ groupLabel(p) }}</span>{{ p }}
+                </span>
+              </div>
+            </td>
           </ng-container>
           <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
           <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
@@ -79,7 +96,14 @@ import { ParticipantNamesDialogComponent } from './participant-names-dialog.comp
             <mat-card-title>Mesa {{ a.table }}</mat-card-title>
           </mat-card-header>
           <mat-card-content>
-            <p>{{ a.participants.join(', ') }}</p>
+            <div class="participants-cell">
+              <span class="participant" *ngFor="let p of a.participants">
+                <span class="group-badge"
+                      *ngIf="rotation.isTwoGroupResult()"
+                      [class.badge-g1]="rotation.groupOf(p) === 0"
+                      [class.badge-g2]="rotation.groupOf(p) === 1">{{ groupLabel(p) }}</span>{{ p }}
+              </span>
+            </div>
           </mat-card-content>
         </mat-card>
       </div>
@@ -90,6 +114,22 @@ import { ParticipantNamesDialogComponent } from './participant-names-dialog.comp
     .schedule-title { font-family: 'Courgette', cursive; color: #a10229; font-size: 1.5rem; text-align: center; }
     .pairings-card { margin-bottom: 1rem; }
     .pairings-text { font-family: 'Montserrat', sans-serif; font-size: 1rem; text-align: center; }
+    .cross-group-text { color: #00696d; margin-bottom: 0; }
+    .participants-cell { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; }
+    .participant { white-space: nowrap; }
+    .group-badge {
+      display: inline-block;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #fff;
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+      margin-right: 0.35rem;
+      vertical-align: middle;
+    }
+    .badge-g1 { background: #a10229; }
+    .badge-g2 { background: #00696d; }
     .round-navigation { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1rem 0; }
     .round-label { font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 1.125rem; }
     .project-launch { display: flex; justify-content: center; margin-bottom: 1rem; }
@@ -128,6 +168,11 @@ export class RotationScheduleComponent {
     const round = s.schedule[this.currentRoundIndex()];
     return round?.assignments ?? [];
   });
+
+  groupLabel(p: string): string {
+    const g = this.rotation.groupOf(p);
+    return g === null ? '' : this.rotation.groupName(g);
+  }
 
   nextRound(): void {
     if (this.currentRoundIndex() < this.totalRounds() - 1) {

@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ProjectionService } from '../../services/projection.service';
+import { RotationService } from '../../services/rotation.service';
 import { AlertSoundService } from '../../services/alert-sound.service';
 
 @Component({
@@ -85,7 +86,12 @@ import { AlertSoundService } from '../../services/alert-sound.service';
         <div class="table-card" *ngFor="let a of assignments()">
           <h2 class="table-title">Mesa {{ a.table }}</h2>
           <ul class="participants">
-            <li *ngFor="let p of a.participants">{{ p }}</li>
+            <li *ngFor="let p of a.participants">
+              <span class="group-badge"
+                    *ngIf="rotation.isTwoGroupResult()"
+                    [class.badge-g1]="rotation.groupOf(p) === 0"
+                    [class.badge-g2]="rotation.groupOf(p) === 1">{{ groupLabel(p) }}</span>{{ p }}
+            </li>
           </ul>
         </div>
       </main>
@@ -292,6 +298,18 @@ import { AlertSoundService } from '../../services/alert-sound.service';
       text-overflow: ellipsis;
     }
     .participants li + li { border-top: 1px solid #f5e3de; }
+    .group-badge {
+      display: inline-block;
+      font-size: calc(0.85rem * var(--proj-scale, 1));
+      font-weight: 600;
+      color: #fff;
+      padding: calc(0.1rem * var(--proj-scale, 1)) calc(0.6rem * var(--proj-scale, 1));
+      border-radius: 999px;
+      margin-right: calc(0.45rem * var(--proj-scale, 1));
+      vertical-align: middle;
+    }
+    .badge-g1 { background: #a10229; }
+    .badge-g2 { background: #00696d; }
     .control-strip {
       display: flex;
       align-items: center;
@@ -339,6 +357,7 @@ export class RotationProjectionComponent {
 
   constructor(
     public projection: ProjectionService,
+    public rotation: RotationService,
     public alertSound: AlertSoundService,
   ) {}
 
@@ -347,6 +366,11 @@ export class RotationProjectionComponent {
   statusError = this.projection.statusError;
   totalRounds = this.projection.totalRounds;
   assignments = this.projection.currentAssignments;
+
+  groupLabel(p: string): string {
+    const g = this.rotation.groupOf(p);
+    return g === null ? '' : this.rotation.groupName(g);
+  }
 
   readonly durationValid = computed(
     () => this.minutes() * 60 + this.seconds() > 0,

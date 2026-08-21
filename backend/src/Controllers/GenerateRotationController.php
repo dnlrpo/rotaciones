@@ -7,14 +7,52 @@ use Rotaciones\Models\EventConfiguration;
 use Rotaciones\Services\Validator;
 use Rotaciones\Services\Algorithm\RoundRobinAlgorithm;
 use Rotaciones\Services\Algorithm\GreedyAlgorithm;
+use Rotaciones\Services\Algorithm\TwoGroupMixAlgorithm;
 use Rotaciones\Services\Rotation\RotationCalculator;
 
 class GenerateRotationController
 {
+    /**
+     * Fills a partial name list up to $participants with generic
+     * "Participante N" labels (skipping any already provided). Returns null when
+     * the list is empty so the algorithms fall back to all-generic labels.
+     *
+     * @param string[]|null $names
+     * @return string[]|null
+     */
+    private static function normalizeParticipantNames(?array $names, int $participants): ?array
+    {
+        if ($names === null || count($names) === 0) {
+            return null;
+        }
+
+        $names = array_values($names);
+        $used = [];
+        foreach ($names as $n) {
+            $used[mb_strtolower(trim((string)$n))] = true;
+        }
+
+        $idx = 1;
+        while (count($names) < $participants) {
+            $label = 'Participante ' . $idx;
+            if (!isset($used[mb_strtolower($label)])) {
+                $names[] = $label;
+                $used[mb_strtolower($label)] = true;
+            }
+            $idx++;
+            if ($idx > $participants + count($names) + 1) {
+                break; // safety against pathological collision loops
+            }
+        }
+
+        return $names;
+    }
+
     public static function register(Router $router): void
     {
         $router->post('/api/rotation/generate', function (array $params) use ($router) {
             $body = $router->getJsonBody();
+            $algorithm = $body['algorithm'] ?? 'round_robin';
 
             $validator = new Validator();
             $validator
@@ -35,11 +73,21 @@ class GenerateRotationController
                     (int)($body['tables'] ?? 0),
                     (int)($body['seats_per_table'] ?? 0)
                 )
-                ->namesMatchCount(
+                ->oneOf($algorithm, 'algorithm', ['round_robin', 'greedy', 'two_group_mix']);
+
+            if ($algorithm === 'two_group_mix') {
+                $validator->groupsValid(
+                    is_array($body['group1_names'] ?? null) ? $body['group1_names'] : [],
+                    is_array($body['group2_names'] ?? null) ? $body['group2_names'] : [],
+                    (int)($body['participants'] ?? 0),
+                    is_array($body['group_names'] ?? null) ? $body['group_names'] : null
+                );
+            } else {
+                $validator->namesMatchCount(
                     $body['participant_names'] ?? null,
                     (int)($body['participants'] ?? 0)
-                )
-                ->oneOf($body['algorithm'] ?? 'round_robin', 'algorithm', ['round_robin', 'greedy']);
+                );
+            }
 
             if (($body['seed'] ?? null) !== null) {
                 $validator->nonNegativeInt($body['seed'], 'seed');
@@ -50,9 +98,23 @@ class GenerateRotationController
                 return;
             }
 
+            $body['participant_names'] = self::normalizeParticipantNames(
+                isset($body['participant_names']) ? $body['participant_names'] : null,
+                (int)($body['participants'] ?? 0)
+            );
+
             $config = EventConfiguration::fromArray($body);
+
+            $membership = null;
+            $groupNames = null;
+
             if ($config->algorithm === 'greedy') {
                 $rounds = (new GreedyAlgorithm())->generate($config, $config->seed);
+            } elseif ($config->algorithm === 'two_group_mix') {
+                $mixer = new TwoGroupMixAlgorithm();
+                $rounds = $mixer->generate($config, $config->seed);
+                $membership = $mixer->getMembership();
+                $groupNames = $config->groupNames ?? ['Grupo 1', 'Grupo 2'];
             } else {
                 $rounds = (new RoundRobinAlgorithm())->generate($config);
             }
@@ -60,12 +122,21 @@ class GenerateRotationController
             $scheduleArray = array_map(fn($r) => $r->toArray(), $rounds);
 
             $calculator = new RotationCalculator();
-            $pairings = $calculator->calculatePairings($scheduleArray, $config->participants);
+            $pairings = $membership !== null
+                ? $calculator->calculatePairings($scheduleArray, $config->participants, $membership)
+                : $calculator->calculatePairings($scheduleArray, $config->participants);
 
-            $router->sendJson([
+            $response = [
                 'schedule' => $scheduleArray,
                 'pairings_summary' => $pairings,
-            ]);
+            ];
+
+            if ($membership !== null) {
+                $response['group_membership'] = $membership;
+                $response['group_names'] = $groupNames;
+            }
+
+            $router->sendJson($response);
         });
     }
 }

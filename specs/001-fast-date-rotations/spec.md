@@ -97,9 +97,13 @@ and verifying the output uses the given names. Delivers personalized schedules.
 2. **Given** the names field is left empty, **When** the schedule is generated,
    **Then** participants are labeled with sequential identifiers (e.g.,
    "Participant 1", "Participant 2").
-3. **Given** the names field contains N entries that does not match the
-   participant count, **When** the form is submitted, **Then** the system
-   displays a validation error indicating the mismatch.
+3. **Given** the names field contains fewer entries than the participant count,
+   **When** the schedule is generated, **Then** the system fills the remaining
+   slots with sequential generic identifiers (e.g. `Participante N`) and produces
+   a complete schedule.
+4. **Given** the names field contains more entries than the participant count,
+   **When** the form is submitted, **Then** the system displays a validation
+   error and rejects the input.
 
 ### Edge Cases
 
@@ -144,8 +148,10 @@ and verifying the output uses the given names. Delivers personalized schedules.
 - **FR-008**: When participant names are provided, the system MUST use those
   names in the schedule output; when names are absent, the system MUST use
   generic sequential identifiers.
-- **FR-009**: System MUST validate that the number of provided participant names
-  matches the declared participant count and reject mismatches.
+- **FR-009**: System MUST allow the number of provided participant names to be
+  fewer than the declared participant count, filling the rest with sequential
+  generic identifiers; it MUST reject the input when the number of provided names
+  exceeds the participant count.
 - **FR-010**: System MUST allow the user to start over with a new configuration
   without refreshing the page.
 - **FR-011**: System MUST validate that participants does not exceed tables ×

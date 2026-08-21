@@ -33,6 +33,17 @@ import { RotationScheduleComponent } from '../rotation-schedule/rotation-schedul
         <mat-step>
           <ng-template matStepLabel>Configuración del evento</ng-template>
           <div class="step-content">
+              <mat-form-field appearance="outline">
+              <mat-label>Algoritmo de rotación</mat-label>
+              <mat-select [ngModel]="rotation.formState().algorithm"
+                          (ngModelChange)="onFieldChange('algorithm', $event)">
+                <mat-option value="greedy">Greedy (avanzado)</mat-option>
+                <mat-option value="two_group_mix">Mezclar dos grupos</mat-option>
+                <mat-option value="round_robin">Round Robin (clásico)</mat-option>
+              </mat-select>
+              <mat-hint>{{ algorithmHint() }}</mat-hint>
+            </mat-form-field>
+
             <mat-form-field appearance="outline">
               <mat-label>Mesas</mat-label>
               <input matInput type="number" min="1" max="50"
@@ -49,7 +60,7 @@ import { RotationScheduleComponent } from '../rotation-schedule/rotation-schedul
                      placeholder="Puestos en cada mesa">
             </mat-form-field>
 
-            <mat-form-field appearance="outline">
+            <mat-form-field appearance="outline" *ngIf="!rotation.isTwoGroup()">
               <mat-label>Participantes</mat-label>
               <input matInput type="number" min="2" max="500"
                      [ngModel]="rotation.formState().participants"
@@ -57,17 +68,25 @@ import { RotationScheduleComponent } from '../rotation-schedule/rotation-schedul
                      placeholder="Total de participantes">
             </mat-form-field>
 
-            <div class="validation-error" *ngIf="capacityError()">{{ capacityError() }}</div>
+            <div class="group-counts" *ngIf="rotation.isTwoGroup()">
+              <mat-form-field appearance="outline">
+                <mat-label>Participantes del grupo 1</mat-label>
+                <input matInput type="number" min="1" max="500"
+                       [ngModel]="rotation.formState().group1Count"
+                       (ngModelChange)="onFieldChange('group1Count', $event)"
+                       placeholder="Total del grupo 1">
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Participantes del grupo 2</mat-label>
+                <input matInput type="number" min="1" max="500"
+                       [ngModel]="rotation.formState().group2Count"
+                       (ngModelChange)="onFieldChange('group2Count', $event)"
+                       placeholder="Total del grupo 2">
+              </mat-form-field>
+              <p class="calculated-label">Total: <strong>{{ totalParticipants() }}</strong></p>
+            </div>
 
-            <mat-form-field appearance="outline">
-              <mat-label>Algoritmo de rotación</mat-label>
-              <mat-select [ngModel]="rotation.formState().algorithm"
-                          (ngModelChange)="onFieldChange('algorithm', $event)">
-                <mat-option value="round_robin">Round Robin (clásico)</mat-option>
-                <mat-option value="greedy">Greedy (avanzado)</mat-option>
-              </mat-select>
-              <mat-hint>Greedy: mesas balanceadas y repeticiones mínimas (ideal para networking)</mat-hint>
-            </mat-form-field>
+            <div class="validation-error" *ngIf="capacityError()">{{ capacityError() }}</div>
 
             <button mat-stroked-button matStepperNext [disabled]="!canProceedToRounds()">
               Siguiente: Ajustar rondas
@@ -105,7 +124,7 @@ import { RotationScheduleComponent } from '../rotation-schedule/rotation-schedul
         <mat-step>
           <ng-template matStepLabel>Nombres (opcional)</ng-template>
           <div class="step-content">
-            <mat-form-field appearance="outline" class="names-field">
+            <mat-form-field appearance="outline" class="names-field" *ngIf="!rotation.isTwoGroup()">
               <mat-label>Nombres de participantes (uno por línea)</mat-label>
               <textarea matInput rows="6"
                         [ngModel]="rotation.formState().participantNames"
@@ -114,10 +133,43 @@ import { RotationScheduleComponent } from '../rotation-schedule/rotation-schedul
               <mat-hint>Déjalo vacío para usar etiquetas genéricas</mat-hint>
             </mat-form-field>
 
+            <ng-container *ngIf="rotation.isTwoGroup()">
+              <mat-form-field appearance="outline">
+                <mat-label>Nombre del grupo 1 (opcional)</mat-label>
+                <input matInput
+                       [ngModel]="rotation.formState().groupName1"
+                       (ngModelChange)="onFieldChange('groupName1', $event)"
+                       placeholder="Hombres">
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="names-field">
+                <mat-label>Nombres grupo 1 (uno por línea)</mat-label>
+                <textarea matInput rows="4"
+                          [ngModel]="rotation.formState().group1Names"
+                          (ngModelChange)="onFieldChange('group1Names', $event)"
+                          placeholder="Ana&#10;Luis&#10;Carmen"></textarea>
+                <mat-hint>Déjalo vacío para usar etiquetas genéricas</mat-hint>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Nombre del grupo 2 (opcional)</mat-label>
+                <input matInput
+                       [ngModel]="rotation.formState().groupName2"
+                       (ngModelChange)="onFieldChange('groupName2', $event)"
+                       placeholder="Mujeres">
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="names-field">
+                <mat-label>Nombres grupo 2 (uno por línea)</mat-label>
+                <textarea matInput rows="4"
+                          [ngModel]="rotation.formState().group2Names"
+                          (ngModelChange)="onFieldChange('group2Names', $event)"
+                          placeholder="Marta&#10;Nora&#10;Olga"></textarea>
+                <mat-hint>Déjalo vacío para usar etiquetas genéricas</mat-hint>
+              </mat-form-field>
+            </ng-container>
+
             <div class="step-actions">
               <button mat-stroked-button matStepperPrevious>Atrás</button>
               <button mat-raised-button color="primary" (click)="onGenerate()"
-                      [disabled]="rotation.generationState() === 'calculating'">
+                      [disabled]="rotation.generationState() === 'calculating' || !canGenerate()">
                 Generar rotación
               </button>
             </div>
@@ -150,6 +202,8 @@ import { RotationScheduleComponent } from '../rotation-schedule/rotation-schedul
     .title { font-family: 'Courgette', cursive; font-size: 2rem; color: #a10229; margin-bottom: 0.25rem; }
     .subtitle { font-family: 'Montserrat', sans-serif; color: #666; margin-bottom: 0; }
     .step-content { display: flex; flex-direction: column; gap: 1rem; padding: 1rem 0; }
+    .group-counts { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+    .group-counts mat-form-field { flex: 1 1 200px; }
     .rounds-step { align-items: center; }
     .rounds-controls { display: flex; align-items: center; gap: 0.5rem; }
     .rounds-input { width: 100px; }
@@ -176,11 +230,11 @@ export class RotationConfigFormComponent {
 
   onFieldChange(field: string, value: any): void {
     if (field === 'algorithm') {
-      this.rotation.updateField('algorithm', value === 'greedy' ? 'greedy' : 'round_robin');
+      this.rotation.updateField('algorithm', value as any);
       return;
     }
     const numVal = value === '' || value === null ? null : Number(value);
-    if (['tables', 'seatsPerTable', 'participants'].includes(field)) {
+    if (['tables', 'seatsPerTable', 'participants', 'group1Count', 'group2Count'].includes(field)) {
       this.rotation.updateField(field as any, numVal);
       this.validateCapacity();
       this.triggerAutoCalculate();
@@ -188,15 +242,37 @@ export class RotationConfigFormComponent {
       this.rotation.updateField('rounds', numVal);
     } else if (field === 'participantNames') {
       this.rotation.updateField('participantNames', value || '');
+    } else if (['group1Names', 'group2Names', 'groupName1', 'groupName2'].includes(field)) {
+      this.rotation.updateField(field as any, value || '');
+    }
+  }
+
+  totalParticipants(): number {
+    const s = this.rotation.formState();
+    return s.algorithm === 'two_group_mix'
+      ? (s.group1Count ?? 0) + (s.group2Count ?? 0)
+      : s.participants ?? 0;
+  }
+
+  algorithmHint(): string {
+    switch (this.rotation.formState().algorithm) {
+      case 'greedy':
+        return 'Greedy (avanzado): reparte los participantes maximizando la mezcla en cada ronda.';
+      case 'two_group_mix':
+        return 'Mezclar dos grupos: mesas con integrantes de ambos grupos (ideal para networking cruzado).';
+      case 'round_robin':
+      default:
+        return 'Round Robin (clásico): rotación uniforme que garantiza que todos se crucen.';
     }
   }
 
   private validateCapacity(): void {
     const s = this.rotation.formState();
-    if (s.tables && s.seatsPerTable && s.participants) {
+    const participants = this.totalParticipants();
+    if (s.tables && s.seatsPerTable && participants > 0) {
       const cap = s.tables * s.seatsPerTable;
-      this.capacityError.set(s.participants > cap
-        ? `Los participantes (${s.participants}) superan la capacidad (${cap} = ${s.tables} mesas × ${s.seatsPerTable} puestos)`
+      this.capacityError.set(participants > cap
+        ? `Los participantes (${participants}) superan la capacidad (${cap} = ${s.tables} mesas × ${s.seatsPerTable} puestos)`
         : '');
     } else {
       this.capacityError.set('');
@@ -205,14 +281,24 @@ export class RotationConfigFormComponent {
 
   private triggerAutoCalculate(): void {
     const s = this.rotation.formState();
-    if (s.tables && s.seatsPerTable && s.participants) {
+    const participants = this.totalParticipants();
+    if (s.tables && s.seatsPerTable && participants > 0) {
       this.rotation.autoCalculateRounds();
     }
   }
 
   canProceedToRounds(): boolean {
     const s = this.rotation.formState();
-    return !!(s.tables && s.seatsPerTable && s.participants) && !this.capacityError();
+    return !!(s.tables && s.seatsPerTable && this.totalParticipants() > 0) && !this.capacityError();
+  }
+
+  canGenerate(): boolean {
+    const s = this.rotation.formState();
+    if (!s.tables || !s.seatsPerTable || !s.rounds) return false;
+    if (s.algorithm === 'two_group_mix') {
+      return !!(s.group1Count && s.group2Count) && !this.capacityError();
+    }
+    return !!(s.participants && s.participants > 0) && !this.capacityError();
   }
 
   increaseRounds(): void {

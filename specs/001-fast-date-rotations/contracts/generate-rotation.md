@@ -37,12 +37,22 @@ identifiers.
 }
 ```
 
+## Behavior
+
+- `participant_names` is optional. When omitted or empty, all participants are
+  labeled with sequential generic identifiers (`Participante 1`, `Participante 2`, …).
+- **Fewer** names than `participants` is allowed: the server fills the remaining
+  slots with sequential generic identifiers, skipping any that collide with a
+  provided name (e.g. `["Ana","Luis"]` for `participants: 4` yields
+  `["Ana","Luis","Participante 1","Participante 2"]`).
+- **More** names than `participants` is rejected with a `VALIDATION_ERROR` (422).
+
 ## Error Response (422)
 
 ```json
 {
   "error": "VALIDATION_ERROR",
-  "message": "participant_names count (33) does not match participants (32)."
+  "message": "participant_names count (33) exceeds participants (32)."
 }
 ```
 

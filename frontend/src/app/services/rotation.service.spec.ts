@@ -1,7 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { RotationService } from './rotation.service';
+import { RotationService, FormState } from './rotation.service';
 import { ApiService, GenerateRotationResponse, RoundSchedule } from './api.service';
+
+function baseState(overrides: Partial<FormState>): FormState {
+  return {
+    tables: null, seatsPerTable: null, participants: null, rounds: null, participantNames: '',
+    algorithm: 'round_robin',
+    group1Count: null, group2Count: null, group1Names: '', group2Names: '', groupName1: '', groupName2: '',
+    ...overrides,
+  };
+}
 
 function buildResponse(schedule: RoundSchedule[]): GenerateRotationResponse {
   return {
@@ -68,10 +77,10 @@ describe('RotationService', () => {
       const response = buildResponse(namedSchedule());
       apiMock.generateRotation.and.returnValue(of(response));
 
-      service.formState.set({
+      service.formState.set(baseState({
         tables: 2, seatsPerTable: 2, participants: 4, rounds: 3,
-        participantNames: 'Ana\nLuis\nCarmen\nDiana', algorithm: 'round_robin',
-      });
+        participantNames: 'Ana\nLuis\nCarmen\nDiana',
+      }));
       await service.generate();
 
       expect(service.participantList()).toEqual(['Ana', 'Luis', 'Carmen', 'Diana']);
@@ -81,15 +90,43 @@ describe('RotationService', () => {
       const response = buildResponse(genericSchedule());
       apiMock.generateRotation.and.returnValue(of(response));
 
-      service.formState.set({
+      service.formState.set(baseState({
         tables: 2, seatsPerTable: 2, participants: 4, rounds: 2,
-        participantNames: '', algorithm: 'round_robin',
-      });
+        participantNames: '',
+      }));
       await service.generate();
 
       expect(service.participantList()).toEqual([
         'Participante 1', 'Participante 2', 'Participante 3', 'Participante 4',
       ]);
+    });
+
+    it('sends fewer names than participants and lets the backend fill the rest', async () => {
+      const response = buildResponse(namedSchedule());
+      apiMock.generateRotation.and.returnValue(of(response));
+
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 2, participants: 4, rounds: 3,
+        participantNames: 'Ana\nLuis',
+      }));
+      await service.generate();
+
+      const req = apiMock.generateRotation.calls.mostRecent().args[0];
+      expect(req.participant_names).toEqual(['Ana', 'Luis']);
+      expect(req.participants).toBe(4);
+      expect(service.generationState()).toBe('complete');
+    });
+
+    it('rejects when there are more names than participants', async () => {
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 2, participants: 4, rounds: 3,
+        participantNames: 'Ana\nLuis\nCarmen\nDiana\nNora',
+      }));
+      await service.generate();
+
+      expect(service.generationState()).toBe('error');
+      expect(service.errorMessage()).toContain('supera');
+      expect(apiMock.generateRotation).not.toHaveBeenCalled();
     });
   });
 
@@ -217,6 +254,162 @@ describe('RotationService', () => {
     it('rejects a rename when the name count mismatches', () => {
       const errors = service.rename(['Ana', 'Luis', 'Carmen']);
       expect(errors.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('US1 - two-group mix (FR-002, FR-010)', () => {
+    it('isTwoGroup reflects the algorithm selection', () => {
+      expect(service.isTwoGroup()).toBeTrue();
+      service.formState.set(baseState({ algorithm: 'round_robin' }));
+      expect(service.isTwoGroup()).toBeFalse();
+    });
+
+    it('autoCalculateRounds sends group counts for the mix algorithm', async () => {
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 4, group1Count: 4, group2Count: 4, algorithm: 'two_group_mix',
+      }));
+      await service.autoCalculateRounds();
+
+      const req = apiMock.calculateRounds.calls.mostRecent().args[0];
+      expect(req.algorithm).toBe('two_group_mix');
+      expect(req.participants).toBe(8);
+      expect(req.group1_count).toBe(4);
+      expect(req.group2_count).toBe(4);
+    });
+
+    it('rejects when a group has no participants', async () => {
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 4, rounds: 4, group1Count: 4, group2Count: null, algorithm: 'two_group_mix',
+      }));
+      await service.generate();
+
+      expect(service.generationState()).toBe('error');
+      expect(service.errorMessage()).toContain('Ambos grupos');
+      expect(apiMock.generateRotation).not.toHaveBeenCalled();
+    });
+
+    it('rejects when group names conflict across groups', async () => {
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 4, rounds: 4,
+        group1Count: 2, group2Count: 2, algorithm: 'two_group_mix',
+        group1Names: 'Ana\nLuis', group2Names: 'ana\nNora',
+      }));
+      await service.generate();
+
+      expect(service.generationState()).toBe('error');
+      expect(service.errorMessage()).toContain('duplicado');
+      expect(apiMock.generateRotation).not.toHaveBeenCalled();
+    });
+
+    it('builds the mix request and derives group membership by position', async () => {
+      const response: GenerateRotationResponse = {
+        schedule: namedSchedule(),
+        pairings_summary: { total_possible_pairs: 6, achieved_unique_pairs: 6, coverage_percent: 100 },
+        group_membership: { Ana: 0, Luis: 0, Carmen: 1, Diana: 1 },
+        group_names: ['Hombres', 'Mujeres'],
+      };
+      apiMock.generateRotation.and.returnValue(of(response));
+
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 2, rounds: 3,
+        group1Count: 2, group2Count: 2, algorithm: 'two_group_mix',
+        group1Names: 'Ana\nLuis', group2Names: 'Carmen\nDiana',
+        groupName1: 'Hombres', groupName2: 'Mujeres',
+      }));
+      await service.generate();
+
+      const req = apiMock.generateRotation.calls.mostRecent().args[0];
+      expect(req.algorithm).toBe('two_group_mix');
+      expect(req.participants).toBe(4);
+      expect(req.group1_names).toEqual(['Ana', 'Luis']);
+      expect(req.group2_names).toEqual(['Carmen', 'Diana']);
+      expect(req.group_names).toEqual(['Hombres', 'Mujeres']);
+
+      expect(service.participantList()).toEqual(['Ana', 'Luis', 'Carmen', 'Diana']);
+      expect(service.groupByIndex()).toEqual([0, 0, 1, 1]);
+      expect(service.formState().participants).toBe(4);
+    });
+
+    it('defaults group labels and generic names when none are provided', async () => {
+      const response: GenerateRotationResponse = {
+        schedule: namedSchedule(),
+        pairings_summary: { total_possible_pairs: 6, achieved_unique_pairs: 6, coverage_percent: 100 },
+        group_membership: { Ana: 0, Luis: 0, Carmen: 1, Diana: 1 },
+        group_names: ['Grupo 1', 'Grupo 2'],
+      };
+      apiMock.generateRotation.and.returnValue(of(response));
+
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 2, rounds: 3,
+        group1Count: 2, group2Count: 2, algorithm: 'two_group_mix',
+      }));
+      await service.generate();
+
+      const req = apiMock.generateRotation.calls.mostRecent().args[0];
+      expect(req.group1_names).toEqual(['Participante 1', 'Participante 2']);
+      expect(req.group2_names).toEqual(['Participante 3', 'Participante 4']);
+      expect(req.group_names).toEqual(['Grupo 1', 'Grupo 2']);
+    });
+
+    it('fills partial group names with generic labels (fewer names than group size)', async () => {
+      const response: GenerateRotationResponse = {
+        schedule: namedSchedule(),
+        pairings_summary: { total_possible_pairs: 6, achieved_unique_pairs: 6, coverage_percent: 100 },
+        group_membership: { Ana: 0, 'Participante 2': 0, Carmen: 1, 'Participante 4': 1 },
+        group_names: ['Grupo 1', 'Grupo 2'],
+      };
+      apiMock.generateRotation.and.returnValue(of(response));
+
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 2, rounds: 3,
+        group1Count: 2, group2Count: 2, algorithm: 'two_group_mix',
+        group1Names: 'Ana', group2Names: 'Carmen',
+      }));
+      await service.generate();
+
+      const req = apiMock.generateRotation.calls.mostRecent().args[0];
+      expect(req.group1_names).toEqual(['Ana', 'Participante 2']);
+      expect(req.group2_names).toEqual(['Carmen', 'Participante 4']);
+      expect(service.generationState()).toBe('complete');
+    });
+
+    it('rejects when a group has more names than its size', async () => {
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 2, rounds: 3,
+        group1Count: 2, group2Count: 2, algorithm: 'two_group_mix',
+        group1Names: 'Ana\nLuis\nNora', group2Names: '',
+      }));
+      await service.generate();
+
+      expect(service.generationState()).toBe('error');
+      expect(service.errorMessage()).toContain('supera');
+      expect(apiMock.generateRotation).not.toHaveBeenCalled();
+    });
+
+    it('rename keeps group membership by position (FR-010)', async () => {
+      const response: GenerateRotationResponse = {
+        schedule: namedSchedule(),
+        pairings_summary: { total_possible_pairs: 6, achieved_unique_pairs: 6, coverage_percent: 100 },
+        group_membership: { Ana: 0, Luis: 0, Carmen: 1, Diana: 1 },
+        group_names: ['Hombres', 'Mujeres'],
+      };
+      apiMock.generateRotation.and.returnValue(of(response));
+
+      service.formState.set(baseState({
+        tables: 2, seatsPerTable: 2, rounds: 3,
+        group1Count: 2, group2Count: 2, algorithm: 'two_group_mix',
+        group1Names: 'Ana\nLuis', group2Names: 'Carmen\nDiana',
+      }));
+      await service.generate();
+
+      const errors = service.rename(['Ana María', 'Luis', 'Carmen', 'Diana']);
+      expect(errors).toEqual([]);
+
+      expect(service.groupOf('Ana María')).toBe(0);
+      expect(service.groupOf('Carmen')).toBe(1);
+      expect(service.scheduleData()!.group_membership).toEqual({
+        'Ana María': 0, Luis: 0, Carmen: 1, Diana: 1,
+      });
     });
   });
 });

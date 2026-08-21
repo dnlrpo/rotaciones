@@ -124,6 +124,32 @@ formats unchanged; placeholders (`{n}`, `{{ var }}`) keep their interpolation.
 | `Method not allowed` | `Método no permitido` |
 | `Route not found` | `Ruta no encontrada` |
 
+### Two-group mix mode (feature 005 — `rotation-config-form`, `rotation-schedule`, `rotation-projection`, services, backend validation)
+
+| String | Value (authoritative) |
+|--------|----------------------|
+| Mode label | `Mezclar dos grupos` |
+| Mode hint | `Mezclar dos grupos: mesas con integrantes de ambos grupos (ideal para networking cruzado)` |
+| Group 1 count field | `Participantes del grupo 1` |
+| Group 2 count field | `Participantes del grupo 2` |
+| Derived total | `Total: {n}` |
+| Group 1 label field | `Nombre del grupo 1 (opcional)` |
+| Group 2 label field | `Nombre del grupo 2 (opcional)` |
+| Group 1 names textarea | `Nombres grupo 1 (uno por línea)` |
+| Group 2 names textarea | `Nombres grupo 2 (uno por línea)` |
+| Cross-group summary line | `{X} de {Y} pares entre grupos logrados ({Z}%)` |
+| Empty groups (client) | `Ambos grupos deben tener al menos un participante` |
+| Group 1 name-count mismatch | `La cantidad de nombres del grupo 1 ({n}) no coincide con su total ({m})` |
+| Group 2 name-count mismatch | `La cantidad de nombres del grupo 2 ({n}) no coincide con su total ({m})` |
+| Cross-list duplicate | `El nombre "{x}" está duplicado entre los grupos` |
+| Empty group 1 (backend) | `El grupo 1 debe tener al menos un participante` |
+| Empty group 2 (backend) | `El grupo 2 debe tener al menos un participante` |
+| Group/participants mismatch (backend) | `La cantidad de participantes en los grupos ({a}) no coincide con participants ({b})` |
+| Group sum mismatch (backend) | `La suma de los grupos ({a}) no coincide con participants ({b})` |
+| group_names arity (backend) | `group_names debe contener exactamente 2 etiquetas` |
+| group_names length (backend) | `Las etiquetas de group_names no pueden exceder 20 caracteres` |
+| Generic labels | `Participante {n}` (numbered continuously across the combined roster) |
+
 ### Explicitly NOT translated
 
 - Machine-facing codes: `VALIDATION_ERROR`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`.

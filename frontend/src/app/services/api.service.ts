@@ -4,10 +4,15 @@ import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 
+export type RotationAlgorithm = 'round_robin' | 'greedy' | 'two_group_mix';
+
 export interface CalculateRoundsRequest {
   tables: number;
   seats_per_table: number;
   participants: number;
+  algorithm?: RotationAlgorithm;
+  group1_count?: number;
+  group2_count?: number;
 }
 
 export interface CalculateRoundsResponse {
@@ -21,14 +26,21 @@ export interface GenerateRotationRequest {
   participants: number;
   rounds: number;
   participant_names?: string[];
-  algorithm?: 'round_robin' | 'greedy';
+  algorithm?: RotationAlgorithm;
   seed?: number;
+  group1_names?: string[];
+  group2_names?: string[];
+  group_names?: string[];
 }
 
 export interface PairingsSummary {
   total_possible_pairs: number;
   achieved_unique_pairs: number;
   coverage_percent: number;
+  total_cross_group_pairs?: number;
+  achieved_cross_group_pairs?: number;
+  cross_group_coverage_percent?: number;
+  achieved_same_group_pairs?: number;
 }
 
 export interface TableAssignment {
@@ -44,6 +56,8 @@ export interface RoundSchedule {
 export interface GenerateRotationResponse {
   schedule: RoundSchedule[];
   pairings_summary: PairingsSummary;
+  group_membership?: Record<string, number>;
+  group_names?: string[];
 }
 
 export interface ApiError {

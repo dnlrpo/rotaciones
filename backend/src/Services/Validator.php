@@ -47,8 +47,8 @@ class Validator
 
     public function namesMatchCount(?array $names, int $expectedCount): static
     {
-        if ($names !== null && count($names) !== $expectedCount) {
-            $this->errors[] = "participant_names count (" . count($names) . ") does not match participants ($expectedCount)";
+        if ($names !== null && count($names) > $expectedCount) {
+            $this->errors[] = "participant_names count (" . count($names) . ") exceeds participants ($expectedCount)";
         }
         return $this;
     }
@@ -57,6 +57,17 @@ class Validator
     {
         if (!in_array($value, $allowed, true)) {
             $this->errors[] = "$field must be one of: " . implode(', ', $allowed);
+        }
+        return $this;
+    }
+
+    /**
+     * Ensures two totals match, reporting the discrepancy in Spanish.
+     */
+    public function sumMatches(int $actual, int $expected): static
+    {
+        if ($actual !== $expected) {
+            $this->errors[] = "La suma de los grupos ($actual) no coincide con participants ($expected)";
         }
         return $this;
     }
@@ -70,6 +81,56 @@ class Validator
         if ((int)$value < 0) {
             $this->errors[] = "$field must be a non-negative integer";
         }
+        return $this;
+    }
+
+    /**
+     * Validates the two-group configuration: both groups must have at least one
+     * member, their combined count must equal the declared participant total,
+     * and names must be unique across both lists combined.
+     */
+    public function groupsValid(?array $group1, ?array $group2, int $participants, ?array $groupNames = null): static
+    {
+        $g1 = $group1 ?? [];
+        $g2 = $group2 ?? [];
+
+        if (count($g1) < 1) {
+            $this->errors[] = 'El grupo 1 debe tener al menos un participante';
+        }
+        if (count($g2) < 1) {
+            $this->errors[] = 'El grupo 2 debe tener al menos un participante';
+        }
+
+        $combined = count($g1) + count($g2);
+        if ($combined !== $participants) {
+            $this->errors[] = "La cantidad de participantes en los grupos ($combined) no coincide con participants ($participants)";
+        }
+
+        if ($groupNames !== null && count($groupNames) !== 2) {
+            $this->errors[] = 'group_names debe contener exactamente 2 etiquetas';
+        }
+
+        if ($groupNames !== null) {
+            foreach ($groupNames as $label) {
+                if (mb_strlen(trim((string)$label)) > 20) {
+                    $this->errors[] = 'Las etiquetas de group_names no pueden exceder 20 caracteres';
+                }
+            }
+        }
+
+        $seen = [];
+        foreach (array_merge($g1, $g2) as $name) {
+            $key = mb_strtolower(trim((string)$name));
+            if ($key === '') {
+                continue;
+            }
+            if (isset($seen[$key])) {
+                $this->errors[] = "El nombre \"$name\" está duplicado entre los grupos";
+            } else {
+                $seen[$key] = true;
+            }
+        }
+
         return $this;
     }
 
